@@ -11,21 +11,21 @@ const NOT_FOUND_MESSAGE = "La tarea no existe.";
 export async function PUT(request: Request, { params }: Context) {
   const { id } = await params;
   const taskId = parseTaskId(id);
-  if (!taskId) return jsonError(INVALID_ID_MESSAGE, 400);
+  if (!taskId) return jsonError(INVALID_ID_MESSAGE, 400, "INVALID_ID");
 
   const json = await readJsonBody(request);
   if (!json.ok) return json.response;
 
   const input = parseUpdateTaskInput(json.body);
-  if (!input.ok) return jsonError(input.error, 400);
+  if (!input.ok) return jsonError(input.error, 400, input.code);
 
   try {
     const task = await updateTask(taskId, input.data);
-    if (!task) return jsonError(NOT_FOUND_MESSAGE, 404);
+    if (!task) return jsonError(NOT_FOUND_MESSAGE, 404, "NOT_FOUND");
     return Response.json(task);
   } catch (error) {
     console.error(`PUT /api/tasks/${id}:`, error);
-    return jsonError(INTERNAL_ERROR_MESSAGE, 500);
+    return jsonError(INTERNAL_ERROR_MESSAGE, 500, "INTERNAL_ERROR");
   }
 }
 
@@ -33,14 +33,14 @@ export async function PUT(request: Request, { params }: Context) {
 export async function DELETE(_request: Request, { params }: Context) {
   const { id } = await params;
   const taskId = parseTaskId(id);
-  if (!taskId) return jsonError(INVALID_ID_MESSAGE, 400);
+  if (!taskId) return jsonError(INVALID_ID_MESSAGE, 400, "INVALID_ID");
 
   try {
     const deleted = await deleteTask(taskId);
-    if (!deleted) return jsonError(NOT_FOUND_MESSAGE, 404);
+    if (!deleted) return jsonError(NOT_FOUND_MESSAGE, 404, "NOT_FOUND");
     return new Response(null, { status: 204 });
   } catch (error) {
     console.error(`DELETE /api/tasks/${id}:`, error);
-    return jsonError(INTERNAL_ERROR_MESSAGE, 500);
+    return jsonError(INTERNAL_ERROR_MESSAGE, 500, "INTERNAL_ERROR");
   }
 }

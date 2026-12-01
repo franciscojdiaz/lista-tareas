@@ -15,7 +15,7 @@ export async function GET() {
     return Response.json(tasks);
   } catch (error) {
     console.error("GET /api/tasks:", error);
-    return jsonError(INTERNAL_ERROR_MESSAGE, 500);
+    return jsonError(INTERNAL_ERROR_MESSAGE, 500, "INTERNAL_ERROR");
   }
 }
 
@@ -25,13 +25,13 @@ export async function POST(request: Request) {
   if (!json.ok) return json.response;
 
   const input = parseCreateTaskInput(json.body);
-  if (!input.ok) return jsonError(input.error, 400);
+  if (!input.ok) return jsonError(input.error, 400, input.code);
 
   try {
     const task = await createTask(input.data.title);
     return Response.json(task, { status: 201 });
   } catch (error) {
     console.error("POST /api/tasks:", error);
-    return jsonError(INTERNAL_ERROR_MESSAGE, 500);
+    return jsonError(INTERNAL_ERROR_MESSAGE, 500, "INTERNAL_ERROR");
   }
 }

@@ -1,7 +1,14 @@
 @import "tailwindcss";
 
+/*
+ * Modo oscuro controlado por la clase `dark` en <html> (no por la media query):
+ * la aplican el script inline del layout y ThemeProvider según la preferencia
+ * Sistema / Claro / Oscuro.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --background: #f4f4f5; /* zinc-100 */
   --foreground: #18181b; /* zinc-900 */
   --focus-ring: #2563eb; /* blue-600 */
@@ -13,12 +20,11 @@
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #09090b; /* zinc-950 */
-    --foreground: #f4f4f5; /* zinc-100 */
-    --focus-ring: #60a5fa; /* blue-400 */
-  }
+:root.dark {
+  color-scheme: dark;
+  --background: #09090b; /* zinc-950 */
+  --foreground: #f4f4f5; /* zinc-100 */
+  --focus-ring: #60a5fa; /* blue-400 */
 }
 
 body {

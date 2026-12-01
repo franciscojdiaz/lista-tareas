@@ -42,21 +42,27 @@ describe("readJsonBody", () => {
         );
         expect(failure).toEqual({
           status: 415,
-          body: { error: "El cuerpo debe enviarse como application/json." },
+          body: {
+            error: "El cuerpo debe enviarse como application/json.",
+            code: "UNSUPPORTED_MEDIA_TYPE",
+          },
         });
       },
     );
 
     it("sin cabecera Content-Type", async () => {
       const request = new Request(TEST_URL, { method: "POST" });
-      expect((await expectFailure(request)).status).toBe(415);
+      expect(await expectFailure(request)).toMatchObject({
+        status: 415,
+        body: { code: "UNSUPPORTED_MEDIA_TYPE" },
+      });
     });
   });
 
   describe("413 si el cuerpo supera el límite", () => {
     const tooLarge = {
       status: 413,
-      body: { error: "El cuerpo de la petición es demasiado grande." },
+      body: { error: "El cuerpo de la petición es demasiado grande.", code: "PAYLOAD_TOO_LARGE" },
     };
 
     it("por Content-Length declarado, sin llegar a leer el cuerpo", async () => {
@@ -99,7 +105,7 @@ describe("readJsonBody", () => {
     ])("%s", async (_, body) => {
       expect(await expectFailure(jsonRequest(body))).toEqual({
         status: 400,
-        body: { error: "El cuerpo de la petición debe ser JSON válido." },
+        body: { error: "El cuerpo de la petición debe ser JSON válido.", code: "INVALID_JSON" },
       });
     });
   });

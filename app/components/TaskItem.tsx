@@ -8,8 +8,10 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from "react";
+import { format } from "@/lib/i18n";
 import { TITLE_MAX_LENGTH } from "@/lib/task-validation";
 import type { Task, UpdateTaskInput } from "@/lib/types";
+import { useTranslations } from "./I18nProvider";
 
 interface TaskItemProps {
   task: Task;
@@ -39,6 +41,8 @@ const secondaryButtonClass =
 type Mode = "view" | "editing" | "confirmingDelete";
 
 export default function TaskItem({ task, onUpdate, onDelete }: TaskItemProps) {
+  const t = useTranslations();
+  const withTitle = (template: string) => format(template, { title: task.title });
   const [mode, setMode] = useState<Mode>("view");
   const [draft, setDraft] = useState(task.title);
   const [isBusy, setIsBusy] = useState(false);
@@ -128,7 +132,7 @@ export default function TaskItem({ task, onUpdate, onDelete }: TaskItemProps) {
         onChange={handleToggle}
         aria-disabled={isBusy}
         // En modo edición el <label> no se renderiza: damos nombre accesible.
-        aria-label={mode === "editing" ? `Completada: «${task.title}»` : undefined}
+        aria-label={mode === "editing" ? withTitle(t.taskItem.completedLabel) : undefined}
         className="size-5 shrink-0 cursor-pointer accent-blue-600 dark:accent-blue-500"
       />
 
@@ -141,13 +145,13 @@ export default function TaskItem({ task, onUpdate, onDelete }: TaskItemProps) {
             onKeyDown={handleEditKeyDown}
             onFocus={(event) => event.currentTarget.select()}
             maxLength={TITLE_MAX_LENGTH}
-            aria-label={`Nuevo título para «${task.title}»`}
+            aria-label={withTitle(t.taskItem.editInputLabel)}
             aria-describedby={`${checkboxId}-hint`}
             autoFocus
             className="min-h-11 min-w-0 flex-1 basis-48 rounded-md border border-zinc-500 bg-white px-3 py-1.5 text-base text-zinc-900 sm:min-h-9 dark:bg-zinc-950 dark:text-zinc-100"
           />
           <span id={`${checkboxId}-hint`} className="sr-only">
-            Pulsa Intro para guardar o Escape para cancelar.
+            {t.taskItem.editHint}
           </span>
           <div className="flex gap-2">
             <button
@@ -156,14 +160,14 @@ export default function TaskItem({ task, onUpdate, onDelete }: TaskItemProps) {
               aria-disabled={isBusy}
               className={primaryButtonClass}
             >
-              {isBusy ? "Guardando…" : "Guardar"}
+              {isBusy ? t.taskItem.saving : t.taskItem.save}
             </button>
             <button
               type="button"
               onClick={() => backToView(editButtonRef)}
               className={secondaryButtonClass}
             >
-              Cancelar
+              {t.taskItem.cancel}
             </button>
           </div>
         </form>
@@ -183,7 +187,7 @@ export default function TaskItem({ task, onUpdate, onDelete }: TaskItemProps) {
           {mode === "confirmingDelete" ? (
             <div
               role="group"
-              aria-label={`¿Eliminar «${task.title}»?`}
+              aria-label={withTitle(t.taskItem.confirmDeleteLabel)}
               onKeyDown={handleConfirmKeyDown}
               className="flex shrink-0 gap-2"
             >
@@ -193,7 +197,7 @@ export default function TaskItem({ task, onUpdate, onDelete }: TaskItemProps) {
                 aria-disabled={isBusy}
                 className={dangerButtonClass}
               >
-                {isBusy ? "Eliminando…" : "Eliminar"}
+                {isBusy ? t.taskItem.deleting : t.taskItem.delete}
               </button>
               <button
                 type="button"
@@ -202,7 +206,7 @@ export default function TaskItem({ task, onUpdate, onDelete }: TaskItemProps) {
                 autoFocus
                 className={secondaryButtonClass}
               >
-                Cancelar
+                {t.taskItem.cancel}
               </button>
             </div>
           ) : (
@@ -212,8 +216,8 @@ export default function TaskItem({ task, onUpdate, onDelete }: TaskItemProps) {
                 type="button"
                 onClick={startEditing}
                 aria-disabled={isBusy}
-                aria-label={`Editar «${task.title}»`}
-                title="Editar"
+                aria-label={withTitle(t.taskItem.editLabel)}
+                title={t.taskItem.edit}
                 className={iconButtonClass}
               >
                 <PencilIcon />
@@ -223,8 +227,8 @@ export default function TaskItem({ task, onUpdate, onDelete }: TaskItemProps) {
                 type="button"
                 onClick={() => !isBusy && setMode("confirmingDelete")}
                 aria-disabled={isBusy}
-                aria-label={`Eliminar «${task.title}»`}
-                title="Eliminar"
+                aria-label={withTitle(t.taskItem.deleteLabel)}
+                title={t.taskItem.delete}
                 className={`${iconButtonClass} hover:text-red-600 dark:hover:text-red-400`}
               >
                 <TrashIcon />

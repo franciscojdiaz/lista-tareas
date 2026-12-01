@@ -3,20 +3,21 @@
 import { useCallback, useEffect, useState } from "react";
 import * as tasksApi from "@/lib/tasks-api";
 import type { Task, UpdateTaskInput } from "@/lib/types";
-
-function getErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Ha ocurrido un error inesperado.";
-}
+import type { ActionFailure, TaskAction } from "./task-errors";
 
 /**
  * Estado de la lista de tareas y operaciones contra la API. La UI se actualiza
  * con la respuesta del servidor (sin recargar la lista completa).
+ *
+ * Los errores se guardan sin formatear (`loadError`, `actionError`) para que
+ * la interfaz los traduzca al idioma actual en cada render: si el usuario
+ * cambia de idioma con un error visible, el mensaje también cambia.
  */
 export function useTasks() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<{ error: unknown } | null>(null);
+  const [actionError, setActionError] = useState<ActionFailure | null>(null);
   // Al incrementarlo se vuelve a ejecutar la carga inicial («Reintentar»).
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -30,7 +31,7 @@ export function useTasks() {
         setLoadError(null);
       } catch (error) {
         if (controller.signal.aborted) return;
-        setLoadError(getErrorMessage(error));
+        setLoadError({ error });
       } finally {
         if (!controller.signal.aborted) setIsLoading(false);
       }
@@ -50,12 +51,12 @@ export function useTasks() {
 
   /**
    * Ejecuta una operación contra la API. Si tiene éxito aplica `onSuccess`
-   * sobre el estado; si falla, muestra `failureMessage` con el detalle del
-   * servidor. Devuelve `true` si la operación se completó.
+   * sobre el estado; si falla, guarda qué operación (`action`) falló y por
+   * qué. Devuelve `true` si la operación se completó.
    */
   const runAction = useCallback(
     async <T>(
-      failureMessage: string,
+      failedAction: TaskAction,
       action: () => Promise<T>,
       onSuccess: (result: T) => void,
     ): Promise<boolean> => {
@@ -64,7 +65,7 @@ export function useTasks() {
         onSuccess(await action());
         return true;
       } catch (error) {
-        setActionError(`${failureMessage} ${getErrorMessage(error)} Inténtalo de nuevo.`);
+        setActionError({ action: failedAction, error });
         return false;
       }
     },
@@ -74,7 +75,7 @@ export function useTasks() {
   const createTask = useCallback(
     (title: string) =>
       runAction(
-        "No se pudo añadir la tarea.",
+        { type: "create" },
         () => tasksApi.createTask({ title }),
         (task) => setTasks((current) => [...current, task]),
       ),
@@ -83,12 +84,13 @@ export function useTasks() {
 
   const updateTask = useCallback(
     (task: Task, changes: UpdateTaskInput) => {
-      const failureMessage =
-        changes.title !== undefined
-          ? `No se pudo renombrar «${task.title}».`
-          : `No se pudo marcar «${task.title}» como ${changes.completed ? "completada" : "pendiente"}.`;
+      const failedAction: TaskAction = {
+        type:
+          changes.title !== undefined ? "rename" : changes.completed ? "complete" : "uncomplete",
+        title: task.title,
+      };
       return runAction(
-        failureMessage,
+        failedAction,
         () => tasksApi.updateTask(task._id, changes),
         (updated) =>
           setTasks((current) => current.map((t) => (t._id === updated._id ? updated : t))),
@@ -100,7 +102,7 @@ export function useTasks() {
   const deleteTask = useCallback(
     (task: Task) =>
       runAction(
-        `No se pudo eliminar «${task.title}».`,
+        { type: "delete", title: task.title },
         () => tasksApi.deleteTask(task._id),
         () => setTasks((current) => current.filter((t) => t._id !== task._id)),
       ),

@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import type { ApiErrorCode } from "@/lib/api-errors";
 import type { Task } from "@/lib/types";
 
 // Sustituto de `fetch` para los tests de componentes: imita la API de
@@ -22,8 +23,13 @@ export function jsonResponse(body: unknown, status = 200): Response {
   return Response.json(body, { status });
 }
 
-export function errorResponse(error: string, status: number): Response {
-  return jsonResponse({ error }, status);
+/**
+ * Respuesta de error con la forma de la API, `{ error, code }`. Sin `code`
+ * imita a un servidor (o proxy) que no lo envía o envía uno desconocido: el
+ * cliente debe mostrar entonces el mensaje `error` tal cual.
+ */
+export function errorResponse(error: string, status: number, code?: ApiErrorCode): Response {
+  return jsonResponse(code === undefined ? { error } : { error, code }, status);
 }
 
 interface RecordedRequest {
@@ -58,7 +64,7 @@ export function installFakeApi(initialTasks: Task[] = []) {
 
     const id = url.replace("/api/tasks/", "");
     const index = tasks.findIndex((t) => t._id === id);
-    if (index === -1) return errorResponse("La tarea no existe.", 404);
+    if (index === -1) return errorResponse("La tarea no existe.", 404, "NOT_FOUND");
 
     if (method === "PUT") {
       tasks[index] = { ...tasks[index], ...body };
@@ -68,6 +74,7 @@ export function installFakeApi(initialTasks: Task[] = []) {
       tasks.splice(index, 1);
       return new Response(null, { status: 204 });
     }
+    // 405 no tiene código propio en la API: sin `code`.
     return errorResponse("Método no permitido", 405);
   }
 

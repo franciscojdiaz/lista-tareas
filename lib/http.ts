@@ -1,13 +1,20 @@
 // Utilidades HTTP compartidas por los route handlers de la API.
 
+import type { ApiErrorBody, ApiErrorCode } from "./api-errors";
+
 /** Tamaño máximo aceptado para el cuerpo de una petición (4 KiB). */
 export const MAX_BODY_BYTES = 4 * 1024;
 
 export const INTERNAL_ERROR_MESSAGE = "Error interno del servidor.";
 
-/** Respuesta JSON de error con la forma `{ error }` que usa toda la API. */
-export function jsonError(error: string, status: number): Response {
-  return Response.json({ error }, { status });
+/**
+ * Respuesta JSON de error con la forma `{ error, code }` que usa toda la API:
+ * `error` es el mensaje en español y `code` un identificador estable que el
+ * cliente traduce al idioma de la interfaz.
+ */
+export function jsonError(error: string, status: number, code: ApiErrorCode): Response {
+  const body: ApiErrorBody = { error, code };
+  return Response.json(body, { status });
 }
 
 export type JsonBodyResult =
@@ -28,13 +35,17 @@ export async function readJsonBody(request: Request): Promise<JsonBodyResult> {
   if (!contentType.toLowerCase().startsWith("application/json")) {
     return {
       ok: false,
-      response: jsonError("El cuerpo debe enviarse como application/json.", 415),
+      response: jsonError(
+        "El cuerpo debe enviarse como application/json.",
+        415,
+        "UNSUPPORTED_MEDIA_TYPE",
+      ),
     };
   }
 
   const tooLarge = () => ({
     ok: false as const,
-    response: jsonError("El cuerpo de la petición es demasiado grande.", 413),
+    response: jsonError("El cuerpo de la petición es demasiado grande.", 413, "PAYLOAD_TOO_LARGE"),
   });
 
   const declaredLength = Number(request.headers.get("content-length"));
@@ -52,7 +63,7 @@ export async function readJsonBody(request: Request): Promise<JsonBodyResult> {
   } catch {
     return {
       ok: false,
-      response: jsonError("El cuerpo de la petición debe ser JSON válido.", 400),
+      response: jsonError("El cuerpo de la petición debe ser JSON válido.", 400, "INVALID_JSON"),
     };
   }
 }

@@ -19,7 +19,11 @@ describe("validateTitle", () => {
     ["objeto", { title: "x" }],
     ["array", ["x"]],
   ])("rechaza un título que no es texto (%s)", (_, value) => {
-    expect(validateTitle(value)).toEqual({ ok: false, error: "El título debe ser un texto." });
+    expect(validateTitle(value)).toEqual({
+      ok: false,
+      error: "El título debe ser un texto.",
+      code: "TITLE_NOT_STRING",
+    });
   });
 
   it.each([
@@ -30,6 +34,7 @@ describe("validateTitle", () => {
     expect(validateTitle(value)).toEqual({
       ok: false,
       error: "El título no puede estar vacío.",
+      code: "TITLE_EMPTY",
     });
   });
 
@@ -42,6 +47,7 @@ describe("validateTitle", () => {
     expect(validateTitle("a".repeat(TITLE_MAX_LENGTH + 1))).toEqual({
       ok: false,
       error: `El título no puede superar los ${TITLE_MAX_LENGTH} caracteres.`,
+      code: "TITLE_TOO_LONG",
     });
   });
 
@@ -68,6 +74,7 @@ describe("parseCreateTaskInput", () => {
     expect(parseCreateTaskInput(body)).toEqual({
       ok: false,
       error: "El cuerpo de la petición debe ser un objeto JSON.",
+      code: "BODY_NOT_OBJECT",
     });
   });
 
@@ -75,6 +82,7 @@ describe("parseCreateTaskInput", () => {
     expect(parseCreateTaskInput({})).toEqual({
       ok: false,
       error: "El título debe ser un texto.",
+      code: "TITLE_NOT_STRING",
     });
   });
 
@@ -82,6 +90,7 @@ describe("parseCreateTaskInput", () => {
     expect(parseCreateTaskInput({ title: "  " })).toEqual({
       ok: false,
       error: "El título no puede estar vacío.",
+      code: "TITLE_EMPTY",
     });
   });
 });
@@ -125,6 +134,7 @@ describe("parseUpdateTaskInput", () => {
     expect(parseUpdateTaskInput(body)).toEqual({
       ok: false,
       error: "Indica al menos un campo a actualizar: «title» o «completed».",
+      code: "NO_VALID_FIELDS",
     });
   });
 
@@ -136,6 +146,7 @@ describe("parseUpdateTaskInput", () => {
     expect(parseUpdateTaskInput({ completed })).toEqual({
       ok: false,
       error: "El campo «completed» debe ser booleano.",
+      code: "COMPLETED_NOT_BOOLEAN",
     });
   });
 
@@ -143,6 +154,7 @@ describe("parseUpdateTaskInput", () => {
     expect(parseUpdateTaskInput({ title: "   ", completed: true })).toEqual({
       ok: false,
       error: "El título no puede estar vacío.",
+      code: "TITLE_EMPTY",
     });
   });
 
@@ -150,6 +162,7 @@ describe("parseUpdateTaskInput", () => {
     expect(parseUpdateTaskInput({ title: null })).toEqual({
       ok: false,
       error: "El título debe ser un texto.",
+      code: "TITLE_NOT_STRING",
     });
   });
 
@@ -161,6 +174,7 @@ describe("parseUpdateTaskInput", () => {
     expect(parseUpdateTaskInput(body)).toEqual({
       ok: false,
       error: "El cuerpo de la petición debe ser un objeto JSON.",
+      code: "BODY_NOT_OBJECT",
     });
   });
 });

@@ -1,12 +1,30 @@
+import { isApiErrorCode, type ApiErrorCode } from "./api-errors";
 import type { CreateTaskInput, Task, UpdateTaskInput } from "./types";
 
 // Cliente HTTP de la API de tareas para usar desde el navegador. Convierte las
-// respuestas de error en excepciones con un mensaje en español listo para
-// mostrar al usuario.
+// respuestas de error en excepciones `ApiError` con un código estable que la
+// interfaz traduce a su idioma; `message` conserva el texto en español como
+// alternativa cuando el código no se conoce.
 
 const BASE_URL = "/api/tasks";
 
-async function readErrorMessage(response: Response): Promise<string> {
+/** Código de los errores que se producen en el cliente, sin respuesta de la API. */
+export type ClientErrorCode = "NETWORK_ERROR" | "UNEXPECTED_RESPONSE";
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    /** Código de la API, del cliente o `null` si la API devolvió uno desconocido. */
+    readonly code: ApiErrorCode | ClientErrorCode | null,
+    /** Código HTTP de la respuesta (`0` si no llegó a haber respuesta). */
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+async function toApiError(response: Response): Promise<ApiError> {
   try {
     const data: unknown = await response.json();
     if (
@@ -15,12 +33,17 @@ async function readErrorMessage(response: Response): Promise<string> {
       "error" in data &&
       typeof data.error === "string"
     ) {
-      return data.error;
+      const code = "code" in data && isApiErrorCode(data.code) ? data.code : null;
+      return new ApiError(data.error, code, response.status);
     }
   } catch {
     // El cuerpo no era JSON: usamos el mensaje genérico.
   }
-  return `Error inesperado del servidor (código ${response.status}).`;
+  return new ApiError(
+    `Error inesperado del servidor (código ${response.status}).`,
+    "UNEXPECTED_RESPONSE",
+    response.status,
+  );
 }
 
 async function request(url: string, init?: RequestInit): Promise<Response> {
@@ -34,10 +57,10 @@ async function request(url: string, init?: RequestInit): Promise<Response> {
     if (error instanceof DOMException && error.name === "AbortError") {
       throw error;
     }
-    throw new Error("No se pudo conectar con el servidor.");
+    throw new ApiError("No se pudo conectar con el servidor.", "NETWORK_ERROR", 0);
   }
   if (!response.ok) {
-    throw new Error(await readErrorMessage(response));
+    throw await toApiError(response);
   }
   return response;
 }

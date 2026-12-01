@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { TITLE_MAX_LENGTH } from "@/lib/task-validation";
 import type { Task } from "@/lib/types";
+import { useTranslations } from "./I18nProvider";
 import TaskItem, { taskCheckboxId } from "./TaskItem";
+import { describeActionFailure, describeError } from "./task-errors";
 import { useTasks } from "./useTasks";
 
 const NEW_TASK_INPUT_ID = "new-task-title";
@@ -12,6 +14,7 @@ const secondaryButtonClass =
   "min-h-11 rounded-md border border-zinc-500 px-3 py-1.5 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-100 sm:min-h-9 dark:text-zinc-200 dark:hover:bg-zinc-800";
 
 export default function TaskList() {
+  const t = useTranslations();
   const {
     tasks,
     isLoading,
@@ -84,7 +87,7 @@ export default function TaskList() {
           htmlFor={NEW_TASK_INPUT_ID}
           className="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300"
         >
-          Nueva tarea
+          {t.taskList.newTaskLabel}
         </label>
         <div className="flex flex-col gap-2 sm:flex-row">
           <input
@@ -94,7 +97,7 @@ export default function TaskList() {
             value={newTitle}
             onChange={(event) => setNewTitle(event.target.value)}
             maxLength={TITLE_MAX_LENGTH}
-            placeholder="¿Qué tienes que hacer?"
+            placeholder={t.taskList.newTaskPlaceholder}
             autoComplete="off"
             className="min-h-11 min-w-0 flex-1 rounded-md border border-zinc-500 bg-white px-3 py-2 text-base text-zinc-900 placeholder:text-zinc-500 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-400"
           />
@@ -103,7 +106,7 @@ export default function TaskList() {
             disabled={!canCreate}
             className="min-h-11 rounded-md bg-blue-600 px-4 py-2 text-base font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-blue-500 dark:text-zinc-950 dark:hover:bg-blue-400"
           >
-            {isCreating ? "Añadiendo…" : "Añadir"}
+            {isCreating ? t.taskList.adding : t.taskList.add}
           </button>
         </div>
       </form>
@@ -114,13 +117,13 @@ export default function TaskList() {
           role="alert"
           className="flex items-center justify-between gap-3 border-b border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800 sm:px-5 dark:border-red-900 dark:bg-red-950 dark:text-red-200"
         >
-          <p>{actionError}</p>
+          <p>{describeActionFailure(t, actionError)}</p>
           <button
             type="button"
             onClick={handleDismissError}
             className="min-h-11 shrink-0 px-2 font-medium underline underline-offset-2 hover:no-underline sm:min-h-9"
           >
-            Cerrar
+            {t.taskList.close}
           </button>
         </div>
       )}
@@ -128,7 +131,7 @@ export default function TaskList() {
       {isLoading ? (
         <>
           <p role="status" className="sr-only">
-            Cargando tareas…
+            {t.taskList.loading}
           </p>
           <ul aria-hidden="true" className="divide-y divide-zinc-200 dark:divide-zinc-800">
             {["w-3/4", "w-1/2", "w-2/3"].map((width) => (
@@ -142,21 +145,21 @@ export default function TaskList() {
       ) : loadError ? (
         <div role="alert" className="px-4 py-10 text-center sm:px-5">
           <p className="text-red-700 dark:text-red-300">
-            No se pudieron cargar las tareas. {loadError}
+            {t.taskList.loadFailed} {describeError(t, loadError.error)}
           </p>
           <button type="button" onClick={retryLoad} className={`mt-3 ${secondaryButtonClass}`}>
-            Reintentar
+            {t.taskList.retry}
           </button>
         </div>
       ) : tasks.length === 0 ? (
         <div className="px-4 py-10 text-center sm:px-5">
-          <p className="font-medium text-zinc-900 dark:text-zinc-100">Aún no hay tareas</p>
+          <p className="font-medium text-zinc-900 dark:text-zinc-100">{t.taskList.emptyTitle}</p>
           <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-            Escribe la primera en el campo de arriba y pulsa «Añadir».
+            {t.taskList.emptyHint}
           </p>
         </div>
       ) : (
-        <ul aria-label="Tareas" className="divide-y divide-zinc-200 dark:divide-zinc-800">
+        <ul aria-label={t.taskList.listLabel} className="divide-y divide-zinc-200 dark:divide-zinc-800">
           {tasks.map((task) => (
             <TaskItem
               key={task._id}

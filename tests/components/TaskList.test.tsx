@@ -70,14 +70,14 @@ describe("TaskList", () => {
     it("muestra el error del servidor y permite reintentar la carga", async () => {
       const api = installFakeApi([makeTask({ title: "Comprar pan" })]);
       api.fetchMock.mockImplementationOnce(async () =>
-        errorResponse("Error interno del servidor.", 500),
+        errorResponse("Error interno del servidor.", 500, "INTERNAL_ERROR"),
       );
       const user = userEvent.setup();
       render(<TaskList />);
 
       const alert = await screen.findByRole("alert");
       expect(alert).toHaveTextContent(
-        "No se pudieron cargar las tareas. Error interno del servidor.",
+        "No se pudieron cargar las tareas. Algo ha fallado en el servidor.",
       );
 
       await user.click(within(alert).getByRole("button", { name: "Reintentar" }));
@@ -85,6 +85,18 @@ describe("TaskList", () => {
       expect(await screen.findByRole("checkbox", { name: "Comprar pan" })).toBeInTheDocument();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       expect(api.fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("si el error no trae code (o es desconocido) muestra el mensaje del servidor", async () => {
+      const api = installFakeApi();
+      api.fetchMock.mockImplementationOnce(async () =>
+        errorResponse("Servicio en mantenimiento.", 503),
+      );
+      render(<TaskList />);
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "No se pudieron cargar las tareas. Servicio en mantenimiento.",
+      );
     });
 
     it("explica el fallo de red al cargar", async () => {
@@ -170,16 +182,19 @@ describe("TaskList", () => {
 
     it("muestra el error con contexto, conserva el texto y «Cerrar» devuelve el foco al campo", async () => {
       const { user, fetchMock } = await renderLoaded([]);
+      // El texto mostrado sale del code (traducido en el cliente), no del mensaje del servidor.
       fetchMock.mockImplementationOnce(async () =>
-        errorResponse("El título no puede superar los 200 caracteres.", 400),
+        errorResponse("server message that must not be shown", 400, "TITLE_TOO_LONG"),
       );
 
       await user.type(newTaskInput(), "Leer{Enter}");
 
       const alert = await screen.findByRole("alert");
       expect(alert).toHaveTextContent(
-        "No se pudo añadir la tarea. El título no puede superar los 200 caracteres. Inténtalo de nuevo.",
+        "No se pudo añadir la tarea. El título no puede superar los 200 caracteres.",
       );
+      // Un error de validación no se arregla reintentando: no se sugiere.
+      expect(alert).not.toHaveTextContent("Inténtalo de nuevo.");
       expect(newTaskInput()).toHaveValue("Leer");
       expect(screen.queryByRole("list")).not.toBeInTheDocument();
 
@@ -210,14 +225,18 @@ describe("TaskList", () => {
 
     it("si falla, deja la casilla como estaba y explica qué tarea y acción fallaron", async () => {
       const { user, fetchMock } = await renderLoaded([makeTask({ title: "Leer" })]);
-      fetchMock.mockImplementationOnce(async () => errorResponse("La tarea no existe.", 404));
+      fetchMock.mockImplementationOnce(async () =>
+        errorResponse("La tarea no existe.", 404, "NOT_FOUND"),
+      );
       const checkbox = screen.getByRole("checkbox", { name: "Leer" });
 
       await user.click(checkbox);
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        "No se pudo marcar «Leer» como completada. La tarea no existe. Inténtalo de nuevo.",
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent(
+        "No se pudo marcar «Leer» como completada. Esta tarea ya no existe; puede que se eliminara en otra pestaña.",
       );
+      expect(alert).not.toHaveTextContent("Inténtalo de nuevo.");
       expect(checkbox).not.toBeChecked();
     });
   });
@@ -298,7 +317,7 @@ describe("TaskList", () => {
       await user.type(input, "Nuevo{Enter}");
 
       expect(await screen.findByRole("alert")).toHaveTextContent(
-        "No se pudo renombrar «Viejo». No se pudo conectar con el servidor. Inténtalo de nuevo.",
+        "No se pudo cambiar el título de «Viejo». No se pudo conectar con el servidor. Inténtalo de nuevo.",
       );
       expect(input).toBeInTheDocument();
       expect(input).toHaveValue("Nuevo");
@@ -387,14 +406,14 @@ describe("TaskList", () => {
     it("si falla, la tarea sigue en la lista y se muestra el error con contexto", async () => {
       const { user, fetchMock } = await renderThree();
       fetchMock.mockImplementationOnce(async () =>
-        errorResponse("Error interno del servidor.", 500),
+        errorResponse("Error interno del servidor.", 500, "INTERNAL_ERROR"),
       );
 
       await user.click(screen.getByRole("button", { name: "Eliminar «Dos»" }));
       await user.click(screen.getByRole("button", { name: "Eliminar" }));
 
       expect(await screen.findByRole("alert")).toHaveTextContent(
-        "No se pudo eliminar «Dos». Error interno del servidor. Inténtalo de nuevo.",
+        "No se pudo eliminar «Dos». Algo ha fallado en el servidor. Inténtalo de nuevo.",
       );
       expect(screen.getByRole("checkbox", { name: "Dos" })).toBeInTheDocument();
       // Sigue en confirmación para poder reintentar.

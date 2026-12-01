@@ -2,6 +2,7 @@ import { ObjectId } from "mongodb";
 import { describe, expect, it } from "vitest";
 import { DELETE, PUT } from "@/app/api/tasks/[id]/route";
 import { MAX_BODY_BYTES } from "@/lib/http";
+import { TITLE_MAX_LENGTH } from "@/lib/task-validation";
 import { findTask, insertTask, tasksCollection } from "../helpers/db";
 import { chunkedRequest, jsonRequest, routeContext, taskUrl } from "../helpers/requests";
 
@@ -96,28 +97,59 @@ describe("PUT /api/tasks/[id]", () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({
       error: "El identificador de la tarea no es válido.",
+      code: "INVALID_ID",
     });
+  });
+
+  it("con id inválido responde INVALID_ID aunque el cuerpo también sea inválido", async () => {
+    const response = await put("abc", "{");
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "INVALID_ID" });
   });
 
   it("responde 404 si la tarea no existe", async () => {
     const response = await put(new ObjectId().toHexString(), { completed: true });
 
     expect(response.status).toBe(404);
-    expect(await response.json()).toEqual({ error: "La tarea no existe." });
+    expect(await response.json()).toEqual({ error: "La tarea no existe.", code: "NOT_FOUND" });
   });
 
   it.each([
-    ["sin campos actualizables", { foo: 1 }, "Indica al menos un campo a actualizar: «title» o «completed»."],
-    ["completed no booleano", { completed: "true" }, "El campo «completed» debe ser booleano."],
-    ["título vacío", { title: "   " }, "El título no puede estar vacío."],
-    ["JSON inválido", "{", "El cuerpo de la petición debe ser JSON válido."],
-  ])("responde 400 y no modifica nada si el cuerpo es inválido (%s)", async (_, body, error) => {
+    [
+      "sin campos actualizables",
+      { foo: 1 },
+      "Indica al menos un campo a actualizar: «title» o «completed».",
+      "NO_VALID_FIELDS",
+    ],
+    [
+      "completed no booleano",
+      { completed: "true" },
+      "El campo «completed» debe ser booleano.",
+      "COMPLETED_NOT_BOOLEAN",
+    ],
+    ["título vacío", { title: "   " }, "El título no puede estar vacío.", "TITLE_EMPTY"],
+    ["título no textual", { title: 7 }, "El título debe ser un texto.", "TITLE_NOT_STRING"],
+    [
+      "título demasiado largo",
+      { title: "a".repeat(TITLE_MAX_LENGTH + 1) },
+      `El título no puede superar los ${TITLE_MAX_LENGTH} caracteres.`,
+      "TITLE_TOO_LONG",
+    ],
+    [
+      "cuerpo que es un array",
+      [{ completed: true }],
+      "El cuerpo de la petición debe ser un objeto JSON.",
+      "BODY_NOT_OBJECT",
+    ],
+    ["JSON inválido", "{", "El cuerpo de la petición debe ser JSON válido.", "INVALID_JSON"],
+  ])("responde 400 con su código y no modifica nada si el cuerpo es inválido (%s)", async (_, body, error, code) => {
     const doc = await insertTask({ title: "Intacta" });
 
     const response = await put(doc._id.toHexString(), body);
 
     expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error });
+    expect(await response.json()).toEqual({ error, code });
     expect(await findTask(doc._id)).toEqual(doc);
   });
 
@@ -131,6 +163,10 @@ describe("PUT /api/tasks/[id]", () => {
     );
 
     expect(response.status).toBe(415);
+    expect(await response.json()).toEqual({
+      error: "El cuerpo debe enviarse como application/json.",
+      code: "UNSUPPORTED_MEDIA_TYPE",
+    });
     expect(await findTask(doc._id)).toMatchObject({ completed: false });
   });
 
@@ -144,6 +180,10 @@ describe("PUT /api/tasks/[id]", () => {
     );
 
     expect(response.status).toBe(413);
+    expect(await response.json()).toEqual({
+      error: "El cuerpo de la petición es demasiado grande.",
+      code: "PAYLOAD_TOO_LARGE",
+    });
     expect(await findTask(doc._id)).toMatchObject({ completed: false });
   });
 
@@ -155,6 +195,10 @@ describe("PUT /api/tasks/[id]", () => {
     const response = await PUT(chunkedRequest(taskUrl(id), [big], "PUT"), routeContext(id));
 
     expect(response.status).toBe(413);
+    expect(await response.json()).toEqual({
+      error: "El cuerpo de la petición es demasiado grande.",
+      code: "PAYLOAD_TOO_LARGE",
+    });
     expect(await findTask(doc._id)).toMatchObject({ completed: false });
   });
 });
@@ -176,7 +220,7 @@ describe("DELETE /api/tasks/[id]", () => {
     const response = await del(new ObjectId().toHexString());
 
     expect(response.status).toBe(404);
-    expect(await response.json()).toEqual({ error: "La tarea no existe." });
+    expect(await response.json()).toEqual({ error: "La tarea no existe.", code: "NOT_FOUND" });
   });
 
   it("responde 404 al borrar dos veces la misma tarea", async () => {
@@ -184,7 +228,9 @@ describe("DELETE /api/tasks/[id]", () => {
     const id = doc._id.toHexString();
 
     expect((await del(id)).status).toBe(204);
-    expect((await del(id)).status).toBe(404);
+    const second = await del(id);
+    expect(second.status).toBe(404);
+    expect(await second.json()).toMatchObject({ code: "NOT_FOUND" });
   });
 
   it.each(INVALID_IDS)("responde 400 si el id no es válido (%s)", async (_, id) => {
@@ -193,6 +239,7 @@ describe("DELETE /api/tasks/[id]", () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({
       error: "El identificador de la tarea no es válido.",
+      code: "INVALID_ID",
     });
   });
 });

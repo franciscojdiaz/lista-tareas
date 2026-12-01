@@ -114,23 +114,29 @@ describe("POST /api/tasks", () => {
   });
 
   it.each([
-    ["título vacío", { title: "" }, "El título no puede estar vacío."],
-    ["título solo con espacios", { title: "   " }, "El título no puede estar vacío."],
-    ["sin título", {}, "El título debe ser un texto."],
-    ["título numérico", { title: 5 }, "El título debe ser un texto."],
+    ["título vacío", { title: "" }, "El título no puede estar vacío.", "TITLE_EMPTY"],
+    ["título solo con espacios", { title: "   " }, "El título no puede estar vacío.", "TITLE_EMPTY"],
+    ["sin título", {}, "El título debe ser un texto.", "TITLE_NOT_STRING"],
+    ["título numérico", { title: 5 }, "El título debe ser un texto.", "TITLE_NOT_STRING"],
     [
       "título demasiado largo",
       { title: "a".repeat(TITLE_MAX_LENGTH + 1) },
       `El título no puede superar los ${TITLE_MAX_LENGTH} caracteres.`,
+      "TITLE_TOO_LONG",
     ],
-    ["cuerpo que es un array", [{ title: "x" }], "El cuerpo de la petición debe ser un objeto JSON."],
-    ["cuerpo null", "null", "El cuerpo de la petición debe ser un objeto JSON."],
-    ["JSON inválido", "{title:", "El cuerpo de la petición debe ser JSON válido."],
-  ])("responde 400 sin crear nada si el cuerpo es inválido (%s)", async (_, body, error) => {
+    [
+      "cuerpo que es un array",
+      [{ title: "x" }],
+      "El cuerpo de la petición debe ser un objeto JSON.",
+      "BODY_NOT_OBJECT",
+    ],
+    ["cuerpo null", "null", "El cuerpo de la petición debe ser un objeto JSON.", "BODY_NOT_OBJECT"],
+    ["JSON inválido", "{title:", "El cuerpo de la petición debe ser JSON válido.", "INVALID_JSON"],
+  ])("responde 400 con su código sin crear nada si el cuerpo es inválido (%s)", async (_, body, error, code) => {
     const response = await POST(jsonRequest("POST", taskUrl(), body));
 
     expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error });
+    expect(await response.json()).toEqual({ error, code });
     expect(await (await tasksCollection()).countDocuments()).toBe(0);
   });
 
@@ -142,6 +148,7 @@ describe("POST /api/tasks", () => {
     expect(response.status).toBe(415);
     expect(await response.json()).toEqual({
       error: "El cuerpo debe enviarse como application/json.",
+      code: "UNSUPPORTED_MEDIA_TYPE",
     });
     expect(await (await tasksCollection()).countDocuments()).toBe(0);
   });
@@ -159,6 +166,7 @@ describe("POST /api/tasks", () => {
     expect(response.status).toBe(413);
     expect(await response.json()).toEqual({
       error: "El cuerpo de la petición es demasiado grande.",
+      code: "PAYLOAD_TOO_LARGE",
     });
   });
 
@@ -169,6 +177,7 @@ describe("POST /api/tasks", () => {
     const response = await POST(chunkedRequest(taskUrl(), [big.slice(0, half), big.slice(half)]));
 
     expect(response.status).toBe(413);
+    expect(await response.json()).toMatchObject({ code: "PAYLOAD_TOO_LARGE" });
     expect(await (await tasksCollection()).countDocuments()).toBe(0);
   });
 });
