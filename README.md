@@ -1,5 +1,7 @@
 # ✅ Lista de Tareas — Next.js + MongoDB
 
+**Repositorio en GitHub:** <https://github.com/franciscojdiaz/lista-tareas>
+
 ## 🎯 Objetivo del proyecto
 
 Construir el clásico **CRUD de tareas** como primera toma de contacto con el stack Next.js + MongoDB. Es el proyecto base sobre el que se apoyan los demás: si entiendes este, entiendes el patrón que repiten todos.
@@ -127,6 +129,13 @@ vitest.config.mts               # Projects de Vitest: unit, api, components
   ```
 
   (No es obligatorio usar Docker: vale cualquier MongoDB accesible en ese puerto.)
+
+### Obtener el código
+
+```bash
+git clone https://github.com/franciscojdiaz/lista-tareas.git
+cd lista-tareas
+```
 
 ### Variables de entorno
 
